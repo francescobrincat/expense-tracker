@@ -31,7 +31,7 @@
     .tab-bar { display: flex; gap: 6px; }
     .tab-btn { background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 6px 14px; font-size: 11px; color: var(--subtle); letter-spacing: 1px; text-transform: uppercase; transition: all 0.2s; }
     .tab-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
-    .balance-strip { display: grid; grid-template-columns: 1fr 1fr 1fr; border-bottom: 1px solid var(--border); }
+    .balance-strip { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; border-bottom: 1px solid var(--border); }
     .balance-cell { padding: 14px 24px; border-right: 1px solid var(--border); }
     .balance-cell:last-child { border-right: none; }
     .balance-label { font-size: 9px; letter-spacing: 2px; color: var(--muted); margin-bottom: 4px; }
@@ -97,8 +97,9 @@
     @media (max-width: 640px) {
       .header { padding: 14px 16px; }
       .logo-name { font-size: 17px; }
-      .balance-cell { padding: 12px 14px; }
-      .balance-val { font-size: 16px; }
+      .balance-strip { grid-template-columns: 1fr 1fr; }
+      .balance-cell { padding: 10px 14px; }
+      .balance-val { font-size: 15px; }
       .content { padding: 14px 16px; }
       .add-form { grid-template-columns: 1fr 1fr; }
       .add-form input[type="date"] { grid-column: 1; }
@@ -134,7 +135,11 @@
 
   <div class="balance-strip">
     <div class="balance-cell">
-      <div class="balance-label">INCOME</div>
+      <div class="balance-label">STARTING BALANCE</div>
+      <div class="balance-val" id="balStart" style="color:#94a3b8">€0.00</div>
+    </div>
+    <div class="balance-cell">
+      <div class="balance-label">INCOME LOGGED</div>
       <div class="balance-val" id="balIncome" style="color:#22c55e">€0.00</div>
     </div>
     <div class="balance-cell">
@@ -142,7 +147,7 @@
       <div class="balance-val" id="balSpent" style="color:#ef4444">€0.00</div>
     </div>
     <div class="balance-cell">
-      <div class="balance-label">BALANCE</div>
+      <div class="balance-label">CURRENT BALANCE</div>
       <div class="balance-val" id="balBalance" style="color:#3b82f6">€0.00</div>
     </div>
   </div>
@@ -175,6 +180,24 @@
   </div>
 
   <div id="tabSummary" class="content" style="display:none">
+    <div class="card">
+      <div class="house-header">
+        <div class="card-title" style="margin-bottom:0">STARTING BALANCE</div>
+        <button class="edit-link" onclick="toggleEditStarting()">EDIT</button>
+      </div>
+      <div id="startingView">
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:26px;color:#94a3b8" id="startingDisplay">€0.00</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:6px">Set this to your current total money available (bank + cash). Balance will decrease as you log expenses.</div>
+      </div>
+      <div id="startingEdit" style="display:none;margin-top:10px">
+        <div class="edit-label">YOUR CURRENT BALANCE (€)</div>
+        <div style="display:flex;gap:8px;margin-top:4px">
+          <input type="number" id="editStarting" class="form-input" placeholder="e.g. 1200" />
+          <button class="btn-save" onclick="saveStarting()" style="width:80px">SAVE</button>
+          <button class="btn-cancel" onclick="toggleEditStarting()" style="width:80px">CANCEL</button>
+        </div>
+      </div>
+    </div>
     <div class="card">
       <div class="card-title" id="monthGoalTitle">MONTHLY GOALS</div>
       <div id="monthGoals"></div>
@@ -227,6 +250,7 @@ const CAT_COLORS = {
 
 let entries = [], currentFilter = 'all', currentSearch = '';
 let houseSaved = 14000, houseTarget = 37000, currentTab = 'log';
+let startingBalance = 0;
 
 const fmt = n => '€' + Math.abs(n).toLocaleString('en-MT', {minimumFractionDigits:2,maximumFractionDigits:2});
 const todayStr = () => new Date().toISOString().split('T')[0];
@@ -246,6 +270,7 @@ async function loadData() {
   if (meta) meta.forEach(m => {
     if (m.key === 'house_saved') houseSaved = parseFloat(m.value);
     if (m.key === 'house_target') houseTarget = parseFloat(m.value);
+    if (m.key === 'starting_balance') startingBalance = parseFloat(m.value);
   });
   document.getElementById('loading').classList.add('hidden');
   document.getElementById('app').style.display = 'flex';
@@ -309,7 +334,8 @@ function render() { renderBalances(); renderEntries(); if (currentTab === 'summa
 function renderBalances() {
   const income = entries.filter(e=>e.type==='income').reduce((s,e)=>s+parseFloat(e.amount),0);
   const spent = entries.filter(e=>e.type==='expense').reduce((s,e)=>s+parseFloat(e.amount),0);
-  const bal = income - spent;
+  const bal = startingBalance + income - spent;
+  document.getElementById('balStart').textContent = fmt(startingBalance);
   document.getElementById('balIncome').textContent = fmt(income);
   document.getElementById('balSpent').textContent = fmt(spent);
   const balEl = document.getElementById('balBalance');
@@ -337,6 +363,7 @@ function renderEntries() {
 }
 
 function renderSummary() {
+  document.getElementById('startingDisplay').textContent = fmt(startingBalance);
   const month = currentMonth();
   document.getElementById('monthGoalTitle').textContent = `MONTHLY GOALS — ${monthLabel()}`;
   const goals = [
@@ -359,6 +386,24 @@ function renderSummary() {
     return `<div class="breakdown-row"><div class="breakdown-header"><div class="breakdown-left"><span class="breakdown-dot" style="background:${CAT_COLORS[cat]||'#64748b'}"></span>${cat}</div><div class="breakdown-right"><span class="breakdown-pct">${pct.toFixed(0)}%</span><span class="breakdown-amt">${fmt(amt)}</span></div></div><div class="breakdown-track"><div class="breakdown-fill" style="width:${pct}%;background:${CAT_COLORS[cat]||'#64748b'}"></div></div></div>`;
   }).join('');
   renderHouse();
+}
+
+function toggleEditStarting() {
+  const view = document.getElementById('startingView');
+  const edit = document.getElementById('startingEdit');
+  const showing = edit.style.display !== 'none';
+  if (showing) { edit.style.display='none'; view.style.display='block'; }
+  else { document.getElementById('editStarting').value = startingBalance; edit.style.display='block'; view.style.display='none'; }
+}
+
+async function saveStarting() {
+  startingBalance = parseFloat(document.getElementById('editStarting').value)||0;
+  setSaveStatus('saving');
+  await db.from('meta').upsert([{key:'starting_balance',value:String(startingBalance)}]);
+  setSaveStatus('synced');
+  toggleEditStarting();
+  renderBalances();
+  if (currentTab === 'summary') document.getElementById('startingDisplay').textContent = fmt(startingBalance);
 }
 
 function renderHouse() {
