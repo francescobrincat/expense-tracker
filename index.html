@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Francesco · Expense Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@600;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f1117; --surface: #1a1d27; --border: #1e2533;
+      --text: #e2e8f0; --muted: #475569; --subtle: #64748b;
+      --blue: #3b82f6; --green: #22c55e; --red: #ef4444;
+      --purple: #6366f1; --teal: #10b981; --orange: #f97316;
+    }
+    body { background: var(--bg); color: var(--text); font-family: 'DM Mono', 'Fira Mono', monospace; min-height: 100vh; }
+    ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-track { background: var(--surface); } ::-webkit-scrollbar-thumb { background: #334155; border-radius: 2px; }
+    input, select, button { font-family: inherit; outline: none; }
+    button { cursor: pointer; }
+    #app { display: flex; flex-direction: column; min-height: 100vh; }
+    .header { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--border); }
+    .logo-name { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px; color: #f1f5f9; letter-spacing: -0.5px; }
+    .logo-name span { color: var(--blue); }
+    .logo-sub { font-size: 9px; color: var(--muted); letter-spacing: 2px; margin-top: 2px; }
+    .header-right { display: flex; align-items: center; gap: 12px; }
+    .save-status { font-size: 9px; letter-spacing: 2px; }
+    .save-status.saved { color: var(--green); }
+    .save-status.saving { color: var(--muted); }
+    .tab-bar { display: flex; gap: 6px; }
+    .tab-btn { background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 6px 14px; font-size: 11px; color: var(--subtle); letter-spacing: 1px; text-transform: uppercase; transition: all 0.2s; }
+    .tab-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .balance-strip { display: grid; grid-template-columns: 1fr 1fr 1fr; border-bottom: 1px solid var(--border); }
+    .balance-cell { padding: 14px 24px; border-right: 1px solid var(--border); }
+    .balance-cell:last-child { border-right: none; }
+    .balance-label { font-size: 9px; letter-spacing: 2px; color: var(--muted); margin-bottom: 4px; }
+    .balance-val { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px; }
+    .content { padding: 20px 24px; max-width: 860px; margin: 0 auto; width: 100%; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .card-title { font-size: 9px; letter-spacing: 2px; color: var(--muted); margin-bottom: 14px; }
+    .add-form { display: grid; grid-template-columns: 120px 105px 1fr 1fr 100px; gap: 8px; align-items: center; }
+    .form-input { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; color: var(--text); font-size: 12px; font-family: inherit; width: 100%; }
+    .form-input:focus { border-color: var(--blue); }
+    .amount-wrap { display: flex; align-items: center; gap: 6px; }
+    .amount-sym { color: var(--muted); font-size: 13px; }
+    .add-btn { margin-top: 10px; width: 100%; background: #1e2533; border: 1px solid #334155; border-radius: 6px; padding: 9px; color: #94a3b8; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; transition: all 0.2s; }
+    .add-btn:hover { background: #f1f5f9; color: var(--bg); }
+    .filters { display: flex; gap: 8px; margin-bottom: 14px; align-items: center; flex-wrap: wrap; }
+    .pill { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; font-size: 10px; color: var(--subtle); letter-spacing: 1px; text-transform: uppercase; transition: all 0.15s; }
+    .pill.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .search-input { margin-left: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 5px 14px; color: var(--text); font-size: 11px; font-family: inherit; width: 180px; }
+    .search-input:focus { border-color: var(--blue); outline: none; }
+    .entry-list { display: flex; flex-direction: column; gap: 2px; }
+    .entry-row { display: grid; grid-template-columns: 90px 10px 150px 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 6px; transition: background 0.1s; }
+    .entry-row:hover { background: rgba(255,255,255,0.03); }
+    .entry-row:hover .del-btn { opacity: 1; }
+    .entry-date { font-size: 11px; color: var(--muted); }
+    .entry-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .entry-cat { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .entry-note { font-size: 12px; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .entry-amount { font-size: 13px; font-weight: 500; white-space: nowrap; }
+    .del-btn { opacity: 0; background: none; border: none; color: var(--red); font-size: 16px; padding: 0 4px; line-height: 1; transition: opacity 0.15s; }
+    .empty { text-align: center; color: #334155; padding: 40px; font-size: 12px; letter-spacing: 2px; }
+    .prog-row { margin-bottom: 12px; }
+    .prog-header { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 11px; }
+    .prog-track { height: 4px; background: var(--bg); border-radius: 2px; overflow: hidden; }
+    .prog-fill { height: 100%; border-radius: 2px; transition: width 0.4s; }
+    .breakdown-row { margin-bottom: 10px; }
+    .breakdown-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .breakdown-left { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #94a3b8; }
+    .breakdown-dot { width: 6px; height: 6px; border-radius: 50%; }
+    .breakdown-right { display: flex; gap: 12px; }
+    .breakdown-pct { font-size: 10px; color: var(--muted); }
+    .breakdown-amt { font-size: 11px; color: var(--text); }
+    .breakdown-track { height: 3px; background: var(--bg); border-radius: 2px; }
+    .breakdown-fill { height: 100%; border-radius: 2px; }
+    .house-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .edit-link { background: none; border: none; color: var(--muted); font-size: 10px; letter-spacing: 1px; text-decoration: underline; font-family: inherit; cursor: pointer; }
+    .edit-link:hover { color: #94a3b8; }
+    .house-big { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 22px; color: var(--blue); }
+    .house-of { font-size: 12px; color: var(--muted); align-self: flex-end; }
+    .house-track { height: 8px; background: var(--bg); border-radius: 4px; margin-bottom: 10px; overflow: hidden; }
+    .house-fill { height: 100%; background: linear-gradient(90deg, #1d4ed8, #3b82f6); border-radius: 4px; transition: width 0.4s; }
+    .house-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .house-stat { background: var(--bg); border-radius: 6px; padding: 10px 12px; text-align: center; }
+    .house-stat-label { font-size: 9px; color: var(--muted); letter-spacing: 1px; margin-bottom: 4px; }
+    .house-stat-val { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 16px; color: #f1f5f9; }
+    .edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .edit-label { font-size: 9px; color: var(--muted); letter-spacing: 1px; margin-bottom: 4px; }
+    .edit-actions { display: flex; gap: 8px; }
+    .btn-save { flex: 1; background: var(--blue); border: none; border-radius: 6px; padding: 8px; color: #fff; font-size: 11px; font-family: inherit; letter-spacing: 1px; cursor: pointer; }
+    .btn-cancel { flex: 1; background: #1e2533; border: 1px solid #334155; border-radius: 6px; padding: 8px; color: var(--subtle); font-size: 11px; font-family: inherit; cursor: pointer; }
+    #loading { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 100; }
+    #loading.hidden { display: none; }
+    .loading-text { font-size: 12px; color: var(--muted); letter-spacing: 3px; }
+    @media (max-width: 640px) {
+      .header { padding: 14px 16px; }
+      .logo-name { font-size: 17px; }
+      .balance-cell { padding: 12px 14px; }
+      .balance-val { font-size: 16px; }
+      .content { padding: 14px 16px; }
+      .add-form { grid-template-columns: 1fr 1fr; }
+      .add-form input[type="date"] { grid-column: 1; }
+      .add-form select:first-of-type { grid-column: 2; }
+      .add-form select:last-of-type { grid-column: 1 / -1; }
+      .add-form .note-input { grid-column: 1 / -1; }
+      .add-form .amount-wrap { grid-column: 1 / -1; }
+      .entry-row { grid-template-columns: 80px 8px 1fr auto; gap: 8px; }
+      .entry-cat { display: none; }
+      .search-input { width: 130px; }
+      .house-stat-val { font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="loading"><div class="loading-text">LOADING...</div></div>
+
+<div id="app" style="display:none">
+  <div class="header">
+    <div>
+      <div class="logo-name">FRANC<span>€</span>SCO</div>
+      <div class="logo-sub">EXPENSE TRACKER</div>
+    </div>
+    <div class="header-right">
+      <div class="save-status saved" id="saveStatus">● SYNCED</div>
+      <div class="tab-bar">
+        <button class="tab-btn active" onclick="setTab('log')">Log</button>
+        <button class="tab-btn" onclick="setTab('summary')">Summary</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="balance-strip">
+    <div class="balance-cell">
+      <div class="balance-label">INCOME</div>
+      <div class="balance-val" id="balIncome" style="color:#22c55e">€0.00</div>
+    </div>
+    <div class="balance-cell">
+      <div class="balance-label">SPENT</div>
+      <div class="balance-val" id="balSpent" style="color:#ef4444">€0.00</div>
+    </div>
+    <div class="balance-cell">
+      <div class="balance-label">BALANCE</div>
+      <div class="balance-val" id="balBalance" style="color:#3b82f6">€0.00</div>
+    </div>
+  </div>
+
+  <div id="tabLog" class="content">
+    <div class="card">
+      <div class="card-title">ADD ENTRY</div>
+      <div class="add-form">
+        <input type="date" id="fDate" class="form-input" />
+        <select id="fType" class="form-input" onchange="onTypeChange()">
+          <option value="expense">Expense</option>
+          <option value="income">Income</option>
+        </select>
+        <select id="fCategory" class="form-input"></select>
+        <input type="text" id="fNote" class="form-input note-input" placeholder="Note (e.g. Lidl weekly shop)" onkeydown="if(event.key==='Enter')addEntry()" />
+        <div class="amount-wrap">
+          <span class="amount-sym">€</span>
+          <input type="number" id="fAmount" class="form-input" placeholder="0.00" step="0.01" onkeydown="if(event.key==='Enter')addEntry()" />
+        </div>
+      </div>
+      <button class="add-btn" onclick="addEntry()">+ ADD ENTRY &nbsp;(or press Enter)</button>
+    </div>
+    <div class="filters">
+      <button class="pill active" onclick="setFilter('all',this)">All</button>
+      <button class="pill" onclick="setFilter('income',this)">Income</button>
+      <button class="pill" onclick="setFilter('expense',this)">Expense</button>
+      <input type="text" class="search-input" placeholder="Search..." oninput="setSearch(this.value)" />
+    </div>
+    <div class="entry-list" id="entryList"></div>
+  </div>
+
+  <div id="tabSummary" class="content" style="display:none">
+    <div class="card">
+      <div class="card-title" id="monthGoalTitle">MONTHLY GOALS</div>
+      <div id="monthGoals"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">SPENDING BREAKDOWN (ALL TIME)</div>
+      <div id="breakdown"></div>
+    </div>
+    <div class="card">
+      <div class="house-header">
+        <div class="card-title" style="margin-bottom:0">HOUSE DOWN PAYMENT TRACKER</div>
+        <button class="edit-link" onclick="toggleEditHouse()">EDIT</button>
+      </div>
+      <div id="houseView"></div>
+      <div id="houseEdit" style="display:none">
+        <div class="edit-grid">
+          <div>
+            <div class="edit-label">CURRENTLY SAVED (€)</div>
+            <input type="number" id="editSaved" class="form-input" />
+          </div>
+          <div>
+            <div class="edit-label">TARGET AMOUNT (€)</div>
+            <input type="number" id="editTarget" class="form-input" />
+          </div>
+        </div>
+        <div class="edit-actions">
+          <button class="btn-save" onclick="saveHouse()">SAVE</button>
+          <button class="btn-cancel" onclick="toggleEditHouse()">CANCEL</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://edwdhjbzatrkbuqexxvz.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVkd2RoamJ6YXRya2J1cWV4eHZ6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI2Mzk3NzAsImV4cCI6MjA4ODIxNTc3MH0.o-NDJHfNzPyZPisMk7L5_WLUFrDHb7x9b0NlDjk9QG0';
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const CATEGORIES = {
+  income: ['Salary','Bonus','Other Income'],
+  expense: ['Food & Groceries','Petrol','Bills & Utilities','Gym & Health','Personal & Clothing','Entertainment','House Fund','Investment','Emergency Fund','Other']
+};
+const CAT_COLORS = {
+  'Salary':'#22c55e','Bonus':'#16a34a','Other Income':'#4ade80',
+  'Food & Groceries':'#f97316','Petrol':'#ef4444','Bills & Utilities':'#8b5cf6',
+  'Gym & Health':'#06b6d4','Personal & Clothing':'#ec4899','Entertainment':'#f59e0b',
+  'House Fund':'#3b82f6','Investment':'#10b981','Emergency Fund':'#6366f1','Other':'#94a3b8'
+};
+
+let entries = [], currentFilter = 'all', currentSearch = '';
+let houseSaved = 14000, houseTarget = 37000, currentTab = 'log';
+
+const fmt = n => '€' + Math.abs(n).toLocaleString('en-MT', {minimumFractionDigits:2,maximumFractionDigits:2});
+const todayStr = () => new Date().toISOString().split('T')[0];
+const currentMonth = () => new Date().toISOString().slice(0,7);
+const monthLabel = () => new Date().toLocaleString('en-MT',{month:'long',year:'numeric'}).toUpperCase();
+
+function setSaveStatus(state) {
+  const el = document.getElementById('saveStatus');
+  if (state === 'saving') { el.textContent = 'SYNCING...'; el.className = 'save-status saving'; }
+  else { el.textContent = '● SYNCED'; el.className = 'save-status saved'; }
+}
+
+async function loadData() {
+  const { data: rows } = await db.from('entries').select('*').order('date',{ascending:false});
+  entries = rows || [];
+  const { data: meta } = await db.from('meta').select('*');
+  if (meta) meta.forEach(m => {
+    if (m.key === 'house_saved') houseSaved = parseFloat(m.value);
+    if (m.key === 'house_target') houseTarget = parseFloat(m.value);
+  });
+  document.getElementById('loading').classList.add('hidden');
+  document.getElementById('app').style.display = 'flex';
+  document.getElementById('app').style.flexDirection = 'column';
+  render();
+}
+
+function setTab(tab) {
+  currentTab = tab;
+  document.getElementById('tabLog').style.display = tab === 'log' ? 'block' : 'none';
+  document.getElementById('tabSummary').style.display = tab === 'summary' ? 'block' : 'none';
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active',(i===0&&tab==='log')||(i===1&&tab==='summary')));
+  if (tab === 'summary') renderSummary();
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  renderEntries();
+}
+
+function setSearch(v) { currentSearch = v; renderEntries(); }
+
+function onTypeChange() {
+  const type = document.getElementById('fType').value;
+  const sel = document.getElementById('fCategory');
+  sel.innerHTML = CATEGORIES[type].map(c=>`<option>${c}</option>`).join('');
+  sel.style.borderColor = type === 'income' ? '#22c55e44' : '#ef444444';
+  sel.style.color = type === 'income' ? '#22c55e' : '#ef4444';
+}
+
+async function addEntry() {
+  const date = document.getElementById('fDate').value;
+  const type = document.getElementById('fType').value;
+  const category = document.getElementById('fCategory').value;
+  const note = document.getElementById('fNote').value.trim();
+  const amount = parseFloat(document.getElementById('fAmount').value);
+  if (!date || !note || isNaN(amount) || amount <= 0) return;
+  setSaveStatus('saving');
+  const { data, error } = await db.from('entries').insert([{date,type,category,note,amount}]).select();
+  if (!error && data) {
+    entries = [data[0], ...entries];
+    document.getElementById('fNote').value = '';
+    document.getElementById('fAmount').value = '';
+    render();
+  }
+  setSaveStatus('synced');
+}
+
+async function deleteEntry(id) {
+  setSaveStatus('saving');
+  await db.from('entries').delete().eq('id', id);
+  entries = entries.filter(e => e.id !== id);
+  render();
+  setSaveStatus('synced');
+}
+
+function render() { renderBalances(); renderEntries(); if (currentTab === 'summary') renderSummary(); }
+
+function renderBalances() {
+  const income = entries.filter(e=>e.type==='income').reduce((s,e)=>s+parseFloat(e.amount),0);
+  const spent = entries.filter(e=>e.type==='expense').reduce((s,e)=>s+parseFloat(e.amount),0);
+  const bal = income - spent;
+  document.getElementById('balIncome').textContent = fmt(income);
+  document.getElementById('balSpent').textContent = fmt(spent);
+  const balEl = document.getElementById('balBalance');
+  balEl.textContent = fmt(bal);
+  balEl.style.color = bal >= 0 ? '#3b82f6' : '#ef4444';
+}
+
+function renderEntries() {
+  let list = [...entries].sort((a,b)=>b.date.localeCompare(a.date));
+  if (currentFilter !== 'all') list = list.filter(e=>e.type===currentFilter);
+  if (currentSearch) { const q = currentSearch.toLowerCase(); list = list.filter(e=>e.note.toLowerCase().includes(q)||e.category.toLowerCase().includes(q)); }
+  const el = document.getElementById('entryList');
+  if (list.length === 0) { el.innerHTML = '<div class="empty">NO ENTRIES FOUND</div>'; return; }
+  el.innerHTML = list.map(e=>`
+    <div class="entry-row">
+      <span class="entry-date">${e.date}</span>
+      <span class="entry-dot" style="background:${CAT_COLORS[e.category]||'#64748b'}"></span>
+      <span class="entry-cat" style="color:${CAT_COLORS[e.category]||'#94a3b8'}">${e.category}</span>
+      <span class="entry-note">${e.note}</span>
+      <div style="display:flex;gap:12px;align-items:center">
+        <span class="entry-amount" style="color:${e.type==='income'?'#22c55e':'#f1f5f9'}">${e.type==='income'?'+':'-'}${fmt(parseFloat(e.amount))}</span>
+        <button class="del-btn" onclick="deleteEntry(${e.id})">×</button>
+      </div>
+    </div>`).join('');
+}
+
+function renderSummary() {
+  const month = currentMonth();
+  document.getElementById('monthGoalTitle').textContent = `MONTHLY GOALS — ${monthLabel()}`;
+  const goals = [
+    {label:'House Fund', target:1120, color:'#3b82f6'},
+    {label:'Investment', target:150, color:'#10b981'},
+    {label:'Emergency Fund', target:200, color:'#6366f1'},
+  ];
+  document.getElementById('monthGoals').innerHTML = goals.map(g=>{
+    const spent = entries.filter(e=>e.category===g.label&&e.date.startsWith(month)).reduce((s,e)=>s+parseFloat(e.amount),0);
+    const pct = Math.min(100,(spent/g.target)*100);
+    return `<div class="prog-row"><div class="prog-header"><span style="color:#94a3b8">${g.label}</span><span style="color:${g.color}">${fmt(spent)} / ${fmt(g.target)}</span></div><div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${g.color}"></div></div></div>`;
+  }).join('');
+  const exp = entries.filter(e=>e.type==='expense');
+  const totalSpent = exp.reduce((s,e)=>s+parseFloat(e.amount),0);
+  const catMap = {};
+  exp.forEach(e=>{ catMap[e.category]=(catMap[e.category]||0)+parseFloat(e.amount); });
+  const sorted = Object.entries(catMap).sort((a,b)=>b[1]-a[1]);
+  document.getElementById('breakdown').innerHTML = sorted.length === 0 ? '<div class="empty" style="padding:20px">No expenses yet</div>' : sorted.map(([cat,amt])=>{
+    const pct = totalSpent>0?(amt/totalSpent*100):0;
+    return `<div class="breakdown-row"><div class="breakdown-header"><div class="breakdown-left"><span class="breakdown-dot" style="background:${CAT_COLORS[cat]||'#64748b'}"></span>${cat}</div><div class="breakdown-right"><span class="breakdown-pct">${pct.toFixed(0)}%</span><span class="breakdown-amt">${fmt(amt)}</span></div></div><div class="breakdown-track"><div class="breakdown-fill" style="width:${pct}%;background:${CAT_COLORS[cat]||'#64748b'}"></div></div></div>`;
+  }).join('');
+  renderHouse();
+}
+
+function renderHouse() {
+  const pct = Math.min(100,(houseSaved/houseTarget)*100);
+  const remaining = Math.max(0,houseTarget-houseSaved);
+  const weeksLeft = Math.ceil(remaining/560);
+  document.getElementById('houseView').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px">
+      <span class="house-big">€${houseSaved.toLocaleString()}</span>
+      <span class="house-of">of €${houseTarget.toLocaleString()} target</span>
+    </div>
+    <div class="house-track"><div class="house-fill" style="width:${pct}%"></div></div>
+    <div class="house-stats">
+      <div class="house-stat"><div class="house-stat-label">SAVED</div><div class="house-stat-val">${pct.toFixed(0)}%</div></div>
+      <div class="house-stat"><div class="house-stat-label">REMAINING</div><div class="house-stat-val">€${remaining.toLocaleString()}</div></div>
+      <div class="house-stat"><div class="house-stat-label">~WEEKS LEFT</div><div class="house-stat-val">${remaining>0?weeksLeft+'w':'🎉'}</div></div>
+    </div>`;
+}
+
+function toggleEditHouse() {
+  const view = document.getElementById('houseView');
+  const edit = document.getElementById('houseEdit');
+  const showing = edit.style.display !== 'none';
+  if (showing) { edit.style.display='none'; view.style.display='block'; }
+  else { document.getElementById('editSaved').value=houseSaved; document.getElementById('editTarget').value=houseTarget; edit.style.display='block'; view.style.display='none'; }
+}
+
+async function saveHouse() {
+  houseSaved = parseFloat(document.getElementById('editSaved').value)||0;
+  houseTarget = parseFloat(document.getElementById('editTarget').value)||0;
+  setSaveStatus('saving');
+  await db.from('meta').upsert([{key:'house_saved',value:String(houseSaved)},{key:'house_target',value:String(houseTarget)}]);
+  setSaveStatus('synced');
+  toggleEditHouse();
+  renderHouse();
+}
+
+document.getElementById('fDate').value = todayStr();
+onTypeChange();
+
+db.channel('entries-changes')
+  .on('postgres_changes', {event:'*',schema:'public',table:'entries'}, async () => {
+    const { data } = await db.from('entries').select('*').order('date',{ascending:false});
+    entries = data || [];
+    render();
+  }).subscribe();
+
+loadData();
+</script>
+</body>
+</html>
